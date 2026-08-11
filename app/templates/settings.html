@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Settings — HttpClient MQTT Bridge{% endblock %}
+{% block content %}
+<h2 style="font-size: 1.1rem;">Settings</h2>
+
+{% if message %}
+<div class="toast">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="error">{{ error }}</div>
+{% endif %}
+
+<div class="field">
+  <label>API key</label>
+  <input type="text" value="••••••••••••" disabled>
+</div>
+<p style="color: var(--muted); font-size: 0.85rem; margin-top: -0.5rem;">
+  The API key itself is never shown or sent to the browser here. It can't
+  be changed on this page either — edit <code>config.json</code> or the
+  <code>API_KEY</code> environment variable directly to avoid locking
+  yourself out.
+</p>
+
+<form method="post" action="/admin/settings">
+  <div class="field">
+    <label for="base_url">Base URL</label>
+    <input type="text" id="base_url" name="base_url" value="{{ settings.base_url or '' }}" placeholder="https://bridge.example.net">
+  </div>
+
+  <div class="field">
+    <label for="mqtt_host">MQTT host</label>
+    <input type="text" id="mqtt_host" name="mqtt_host" value="{{ settings.mqtt_host }}" required>
+  </div>
+
+  <div class="field">
+    <label for="mqtt_port">MQTT port</label>
+    <input type="number" id="mqtt_port" name="mqtt_port" value="{{ settings.mqtt_port }}" required>
+  </div>
+
+  <div class="field">
+    <label for="mqtt_username">MQTT username</label>
+    <input type="text" id="mqtt_username" name="mqtt_username" value="{{ settings.mqtt_username or '' }}">
+  </div>
+
+  <div class="field">
+    <label for="mqtt_password">MQTT password</label>
+    <input type="password" id="mqtt_password" name="mqtt_password" placeholder="{{ 'unchanged' if settings.mqtt_password else '' }}">
+  </div>
+
+  <div class="field">
+    <label><input type="checkbox" name="mqtt_tls" value="true" {{ "checked" if settings.mqtt_tls else "" }} style="width: auto; margin-right: 0.4rem;">TLS</label>
+  </div>
+
+  <div class="field">
+    <label for="mqtt_client_id">MQTT client ID</label>
+    <input type="text" id="mqtt_client_id" name="mqtt_client_id" value="{{ settings.mqtt_client_id }}">
+  </div>
+
+  <button class="btn btn-primary" type="submit">Save</button>
+</form>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Log in — HttpClient MQTT Bridge{% endblock %}
+{% block content %}
+<div style="max-width: 360px; margin: 4rem auto 0;">
+  <h1 style="font-size: 1.25rem;">HttpClient MQTT Bridge</h1>
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+  <form method="post" action="/admin/login">
+    <div class="field">
+      <label for="api_key">API key</label>
+      <input type="password" id="api_key" name="api_key" autofocus required>
+    </div>
+    <button class="btn btn-primary" type="submit" style="width: 100%;">Log in</button>
+  </form>
+</div>
+{% endblock %}

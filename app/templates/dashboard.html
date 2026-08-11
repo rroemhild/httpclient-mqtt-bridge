@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Routes — HttpClient MQTT Bridge{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center;">
+  <h2 style="font-size: 1.1rem;">Routes</h2>
+  <a class="btn btn-primary" href="/admin/routes/new">Add route</a>
+</div>
+
+{% if message %}
+<div class="toast">{{ message }}</div>
+{% endif %}
+
+{% if not groups %}
+<div class="empty">No routes configured yet.</div>
+{% endif %}
+
+{% for group_name, group_routes in groups.items() %}
+<h3 class="group-heading">{{ group_name }}</h3>
+<div class="table-scroll">
+  <table class="routes-table">
+    <thead>
+      <tr>
+        <th>Label</th>
+        <th>Type</th>
+        <th>Path</th>
+        <th>Topic</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for route in group_routes %}
+      <tr>
+        <td class="col-label">{{ route.label }}</td>
+        <td class="col-type"><span class="badge badge-{{ route.type }}">{{ route.type }}</span></td>
+        <td class="col-path"><code>{{ route.path }}</code></td>
+        <td class="col-topic"><code>{{ route.topic }}</code></td>
+        <td class="col-actions">
+          <a class="btn btn-small" href="/admin/routes/edit?path={{ route.path | urlencode }}">Edit</a>
+          <form class="inline" method="post" action="/admin/routes/delete" onsubmit="return confirm('Delete route {{ route.label }}?');">
+            <input type="hidden" name="path" value="{{ route.path }}">
+            <button class="btn btn-small btn-danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endblock %}

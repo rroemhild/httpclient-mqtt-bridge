@@ -1,0 +1,16 @@
+services:
+  bridge:
+    image: ghcr.io/rroemhild/httpclient-mqtt-bridge:latest
+    ports:
+      - "8100:8100"
+    environment:
+      CONFIG_PATH: /data/config.json
+      ROUTES_CONFIG_PATH: /data/routes.json
+      # API_KEY: use a fixed key instead of the auto-generated one in config.json
+      # MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD, MQTT_TLS, MQTT_CLIENT_ID: same, for MQTT
+    volumes:
+      - bridge-data:/data
+    restart: unless-stopped
+
+volumes:
+  bridge-data:

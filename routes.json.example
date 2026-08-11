@@ -1,0 +1,54 @@
+{
+  "routes": [
+    {
+      "path": "/garmin/checkin",
+      "topic": "garmin/checkin",
+      "payload": "{\"event\": \"checkin\"}",
+      "label": "Check-in",
+      "group": "Garmin",
+      "qos": 0,
+      "retain": false
+    },
+    {
+      "path": "/home/livingroom/light/on",
+      "topic": "tasmota/cmnd/tasmota_XXXXXX/POWER1",
+      "payload": "1",
+      "label": "Light on",
+      "group": "Living Room",
+      "qos": 0,
+      "retain": false
+    },
+    {
+      "path": "/home/outside/gate/open",
+      "topic": "gate/cmnd/open",
+      "payload": "1",
+      "label": "Open Gate",
+      "group": "Outside",
+      "qos": 1,
+      "retain": false,
+      "broker": {
+        "host": "mqtt.another-server.local",
+        "port": 1883,
+        "username": "gate-user",
+        "password": "changeme",
+        "tls": false
+      }
+    },
+    {
+      "path": "/home/livingroom/tv/status",
+      "topic": "home/tasmota/tele/tasmota_XXXXXX/STATE",
+      "label": "TV Status",
+      "group": "Living Room",
+      "type": "subscribe"
+    },
+    {
+      "path": "/home/garden/weather/temperature",
+      "topic": "home/sensors/garden/state",
+      "label": "Outside Temperature",
+      "group": "Garden",
+      "type": "subscribe",
+      "json_path": "data.temperature",
+      "unit": "°C"
+    }
+  ]
+}
