@@ -30,7 +30,9 @@ app/                  Python package with the application
 ├── mqtt_client.py    MQTT publisher/subscriber (paho-mqtt)
 ├── admin.py          Web UI: login, route/settings CRUD
 ├── templates/        Jinja2 templates for the web UI
-└── static/           htmx (vendored, no CDN dependency)
+└── static/           htmx and SortableJS (vendored, no CDN dependency)
+tests/                pytest suite (no MQTT broker needed)
+test_client.py        Interactive CLI client, see below
 config.json.example   Template for config.json (app settings, secrets)
 routes.json.example   Example routes, including an alternate broker
 Dockerfile            Container build
@@ -360,6 +362,21 @@ served over plain HTTP by the bridge itself — put it behind the same
 HTTPS reverse proxy as the rest of the bridge (see
 [HTTPS](#https)) before exposing it beyond `localhost`, since the
 session cookie and form submissions include the API key.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+The suite covers the watch API (`/endpoints`, publish/subscribe routes,
+`/healthz`), the web UI (login, route CRUD, reorder, test button,
+duplicate, import/export, settings), the routes/settings models and the
+MQTT connection bookkeeping. It needs no MQTT broker: paho's network
+calls are patched out and connection state is simulated. Each test
+works on its own temporary `config.json`/`routes.json`, so your local
+files are never touched. CI runs the suite on every push to `main` and
+on every pull request.
 
 ## Test client
 

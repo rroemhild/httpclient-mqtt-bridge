@@ -30,3 +30,6 @@ jobs:
           API_KEY: ci-placeholder
           ROUTES_CONFIG_PATH: routes.json.example
         run: uv run python -c "import app.main"
+
+      - name: Tests
+        run: uv run pytest
