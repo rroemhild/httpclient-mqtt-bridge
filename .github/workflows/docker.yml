@@ -6,6 +6,7 @@ name: Docker
 #   tag v1.3.0-rc.1       -> :1.3.0-rc.1, :sha-<commit> (no :latest)
 #   weekly schedule       -> rebuilds the newest release tag (same tags as
 #                            that release, incl. :latest); main is not built
+# Pushes and manual runs build only after CI (lint + tests) has passed.
 # :latest only ever points to a release tag, never to main or a prerelease.
 
 on:
@@ -23,7 +24,20 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # Lint + tests must pass before an image is built. Skipped on the weekly
+  # schedule: that run rebuilds an already released tag, whose code passed
+  # CI when it was tagged, and only refreshes the base image.
+  ci:
+    if: github.event_name != 'schedule'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   build-and-push:
+    needs: ci
+    # Run when CI succeeded, or when it was skipped (schedule). A failed or
+    # cancelled CI run blocks the build.
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

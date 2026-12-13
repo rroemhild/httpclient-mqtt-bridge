@@ -1,13 +1,17 @@
 name: CI
 
+# Pushes to main and v* tags run this workflow from docker.yml (via
+# workflow_call) as a gate before the image is built, so it isn't
+# triggered by push here as well; that would run it twice per push.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
 

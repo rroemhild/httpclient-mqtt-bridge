@@ -375,8 +375,9 @@ duplicate, import/export, settings), the routes/settings models and the
 MQTT connection bookkeeping. It needs no MQTT broker: paho's network
 calls are patched out and connection state is simulated. Each test
 works on its own temporary `config.json`/`routes.json`, so your local
-files are never touched. CI runs the suite on every push to `main` and
-on every pull request.
+files are never touched. CI runs the suite on every pull request, and
+before every Docker image build on pushes to `main` and `v*` tags: if
+lint or tests fail, no image is built or pushed.
 
 ## Test client
 
