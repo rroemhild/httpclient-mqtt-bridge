@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ "Edit" if is_edit else "Add" }} route — HttpClient MQTT Bridge{% endblock %}
 {% block content %}
-<h2 style="font-size: 1.1rem;">{{ "Edit" if is_edit else "Add" }} route</h2>
+<h2 style="font-size: 1.1rem;">{{ "Edit" if is_edit else ("Duplicate" if duplicate_of else "Add") }} route</h2>
 
 {% if error %}
 <div class="error">{{ error }}</div>
@@ -10,6 +10,9 @@
 <form method="post" action="{{ '/admin/routes/edit' if is_edit else '/admin/routes/new' }}">
   {% if is_edit %}
   <input type="hidden" name="original_path" value="{{ original_path }}">
+  {% endif %}
+  {% if duplicate_of %}
+  <input type="hidden" name="duplicate_of" value="{{ duplicate_of }}">
   {% endif %}
 
   {% if is_edit %}
@@ -79,7 +82,7 @@
     </div>
     <div class="field">
       <label for="broker_password">Password</label>
-      <input type="password" id="broker_password" name="broker_password" placeholder="{{ 'unchanged' if route and route.broker and route.broker.password else '' }}">
+      <input type="password" id="broker_password" name="broker_password" placeholder="{{ ('copied from original' if duplicate_of else 'unchanged') if route and route.broker and route.broker.password else '' }}">
     </div>
     <div class="field">
       <label><input type="checkbox" name="broker_tls" value="true" {{ "checked" if route and route.broker and route.broker.tls else "" }} style="width: auto; margin-right: 0.4rem;">TLS</label>

@@ -37,12 +37,15 @@ class _BrokerConnection:
 
         self._client.on_message = self._on_message
         self._client.on_connect = self._on_connect
+        self._client.on_disconnect = self._on_disconnect
 
         self._host = broker.host
         self._port = broker.port
         self._lock = threading.Lock()
         self._values: dict[str, str] = {}
         self._subscribed_topics: dict[str, int] = {}
+        self._connected = False
+        self._last_error: str | None = None
 
     def _on_message(self, _client, _userdata, message: mqtt.MQTTMessage) -> None:
         with self._lock:
@@ -55,15 +58,41 @@ class _BrokerConnection:
             logger.error(
                 "MQTT connect failed (%s:%s): %s", self._host, self._port, reason_code
             )
+            with self._lock:
+                self._connected = False
+                self._last_error = str(reason_code)
             return
         logger.info("MQTT connected to %s:%s", self._host, self._port)
         with self._lock:
+            self._connected = True
+            self._last_error = None
             topics = dict(self._subscribed_topics)
         # (Re-)subscribe on every connect, since a broker restart/reconnect
         # drops any subscriptions that were only ever sent once at startup.
         for topic, qos in topics.items():
             client.subscribe(topic, qos=qos)
             logger.info("MQTT subscribed to %s (%s:%s)", topic, self._host, self._port)
+
+    def _on_disconnect(
+        self, _client, _userdata, _flags, reason_code, _properties
+    ) -> None:
+        with self._lock:
+            self._connected = False
+            if reason_code != 0:
+                self._last_error = str(reason_code)
+        if reason_code != 0:
+            logger.warning(
+                "MQTT disconnected (%s:%s): %s", self._host, self._port, reason_code
+            )
+
+    def status(self) -> dict:
+        with self._lock:
+            return {
+                "host": self._host,
+                "port": self._port,
+                "connected": self._connected,
+                "last_error": self._last_error,
+            }
 
     def connect(self) -> None:
         # connect_async + loop_start: the client connects in the background
@@ -119,6 +148,33 @@ class MqttPublisher:
 
     def connect(self) -> None:
         self._connection_for(None)
+
+    def close_unused(self, brokers_in_use: list[BrokerConfig | None]) -> None:
+        """Disconnect route-specific brokers no route refers to anymore
+        (e.g. after deleting the last route using them). The default
+        broker is always kept."""
+        keep = {_broker_key(b or self._default_broker) for b in brokers_in_use}
+        keep.add(_broker_key(self._default_broker))
+        for key in [k for k in self._connections if k not in keep]:
+            self._connections.pop(key).disconnect()
+
+    def ensure_connected(self, broker: BrokerConfig | None) -> None:
+        """Open the connection to a broker ahead of its first use, so the
+        first request to a route doesn't race the initial connect and so
+        the broker shows up in status()."""
+        self._connection_for(broker)
+
+    def status(self) -> list[dict]:
+        """Connection state of every broker currently in use, default
+        broker first."""
+        default_key = _broker_key(self._default_broker)
+        result = []
+        for key, connection in self._connections.items():
+            entry = connection.status()
+            entry["default"] = key == default_key
+            result.append(entry)
+        result.sort(key=lambda e: not e["default"])
+        return result
 
     def disconnect(self) -> None:
         for connection in self._connections.values():

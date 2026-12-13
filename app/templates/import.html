@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Import routes — HttpClient MQTT Bridge{% endblock %}
+{% block content %}
+<h2 style="font-size: 1.1rem;">Import routes</h2>
+
+{% if error %}
+<div class="error">{{ error }}</div>
+{% endif %}
+
+<p class="hint">
+  Upload a routes file previously downloaded via <em>Export</em>. The import
+  <strong>replaces all {{ route_count }} current routes</strong>. The previous
+  routes are kept as <code>routes.json.bak</code> next to <code>routes.json</code>,
+  so the last import can be undone on the server.
+</p>
+<p class="hint">
+  Watches keep their current menu until you reload the endpoint definition
+  on the watch. Routes whose path changed or disappeared answer with 404
+  until then.
+</p>
+
+<form method="post" action="/admin/routes/import" enctype="multipart/form-data"
+      onsubmit="return confirm(this.dataset.confirm);"
+      data-confirm="Replace all {{ route_count }} current routes with the uploaded file?">
+  <div class="field">
+    <label for="file">Routes file (JSON)</label>
+    <input type="file" id="file" name="file" accept=".json,application/json" required>
+  </div>
+  <button class="btn btn-primary" type="submit">Import</button>
+  <a class="btn" href="/admin/">Cancel</a>
+</form>
+{% endblock %}

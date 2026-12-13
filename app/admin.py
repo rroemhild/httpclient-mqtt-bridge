@@ -1,9 +1,12 @@
 import hashlib
+import json
+import os
 import time
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Request, UploadFile
 from fastapi.responses import (
     HTMLResponse,
     PlainTextResponse,
@@ -183,7 +186,13 @@ async def dashboard(request: Request, message: str | None = None):
     if redirect:
         return redirect
     return templates.TemplateResponse(
-        request, "dashboard.html", {"groups": _grouped_routes(), "message": message}
+        request,
+        "dashboard.html",
+        {
+            "groups": _grouped_routes(),
+            "message": message,
+            "mqtt_status": app_module.mqtt_publisher.status(),
+        },
     )
 
 
@@ -235,6 +244,9 @@ def _route_from_form(
         "qos": int(form.get("qos", 0)),
         "retain": form.get("retain") == "true",
     }
+
+    if not label or not data["topic"]:
+        return None, "Label and MQTT topic are required"
 
     if route_type == "subscribe":
         data["json_path"] = form.get("json_path", "").strip() or None
@@ -294,8 +306,14 @@ async def route_create(request: Request):
 
     form = dict(await request.form())
     existing_paths = {r.path for r in app_module.routes_config.routes}
+
+    # When duplicating, the broker password isn't sent to the browser, so
+    # an empty password field means "keep the original's password".
+    source = _find_route(form.get("duplicate_of", ""))
+    source_password = source.broker.password if source and source.broker else None
+
     new_route, error = _route_from_form(
-        form, existing_password=None, existing_paths=existing_paths
+        form, existing_password=source_password, existing_paths=existing_paths
     )
 
     if error:
@@ -306,15 +324,82 @@ async def route_create(request: Request):
                 "is_edit": False,
                 "route": _form_to_display(form),
                 "selected_type": form.get("type", "publish"),
+                "duplicate_of": source.path if source else None,
                 "error": error,
             },
             status_code=422,
         )
 
-    updated = BridgeConfig(routes=[*app_module.routes_config.routes, new_route])
-    save_routes(app_module.settings.routes_config_path, updated)
+    routes = list(app_module.routes_config.routes)
+    if source is not None:
+        # Place the copy right below its original instead of at the end.
+        routes.insert(routes.index(source) + 1, new_route)
+    else:
+        routes.append(new_route)
+    save_routes(app_module.settings.routes_config_path, BridgeConfig(routes=routes))
     app_module.reload_routes()
     return RedirectResponse(url="/admin/?message=Route+created", status_code=303)
+
+
+# --- Route duplicate ---
+
+
+@router.get("/routes/duplicate", response_class=HTMLResponse)
+async def route_duplicate_form(request: Request, path: str):
+    redirect = require_admin_session(request)
+    if redirect:
+        return redirect
+
+    source = _find_route(path)
+    if source is None:
+        return RedirectResponse(url="/admin/?message=Route+not+found", status_code=303)
+
+    copy = source.model_copy(update={"label": f"{source.label} (copy)"})
+    return templates.TemplateResponse(
+        request,
+        "route_form.html",
+        {
+            "is_edit": False,
+            "route": copy,
+            "selected_type": copy.type,
+            "duplicate_of": source.path,
+            "error": None,
+        },
+    )
+
+
+# --- Route test (admin "Test" button, htmx) ---
+
+
+@router.post("/routes/test", response_class=HTMLResponse)
+async def route_test(request: Request, path: str = Form(...)):
+    if not _is_authenticated(request):
+        return templates.TemplateResponse(
+            request,
+            "partials/test_result.html",
+            {"ok": False, "text": "Not logged in, please reload the page."},
+        )
+
+    route = _find_route(path)
+    if route is None:
+        ok, text = False, "Route not found, please reload the page."
+    elif route.type == "subscribe":
+        try:
+            ok, text = True, app_module.read_route_value(route)
+        except LookupError:
+            ok, text = False, "No value received yet"
+        except ValueError as exc:
+            ok, text = False, f"Could not evaluate value: {exc}"
+    else:
+        try:
+            app_module.publish_route(route)
+            ok, text = True, "Published"
+        except RuntimeError as exc:
+            ok, text = False, f"Publish failed: {exc}"
+
+    return templates.TemplateResponse(
+        request, "partials/test_result.html", {"ok": ok, "text": text}
+    )
 
 
 # --- Route edit ---
@@ -434,6 +519,83 @@ async def routes_reorder(request: Request):
     save_routes(app_module.settings.routes_config_path, BridgeConfig(routes=routes))
     app_module.reload_routes()
     return Response(status_code=204)
+
+
+# --- Export / import ---
+
+MAX_IMPORT_BYTES = 1024 * 1024
+
+
+@router.get("/routes/export")
+async def routes_export(request: Request):
+    redirect = require_admin_session(request)
+    if redirect:
+        return redirect
+
+    payload = app_module.routes_config.model_dump_json(indent=2, exclude_none=True)
+    filename = f"routes-{date.today().isoformat()}.json"
+    return Response(
+        content=payload + "\n",
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/routes/import", response_class=HTMLResponse)
+async def routes_import_form(request: Request):
+    redirect = require_admin_session(request)
+    if redirect:
+        return redirect
+    return templates.TemplateResponse(
+        request,
+        "import.html",
+        {"error": None, "route_count": len(app_module.routes_config.routes)},
+    )
+
+
+@router.post("/routes/import", response_class=HTMLResponse)
+async def routes_import(request: Request, file: UploadFile):
+    redirect = require_admin_session(request)
+    if redirect:
+        return redirect
+
+    def fail(error: str):
+        return templates.TemplateResponse(
+            request,
+            "import.html",
+            {"error": error, "route_count": len(app_module.routes_config.routes)},
+            status_code=422,
+        )
+
+    raw = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(raw) > MAX_IMPORT_BYTES:
+        return fail("File is too large (max. 1 MB).")
+    try:
+        new_config = BridgeConfig.model_validate(json.loads(raw.decode("utf-8")))
+    except UnicodeDecodeError:
+        return fail("File is not UTF-8 text.")
+    except json.JSONDecodeError as exc:
+        return fail(f"File is not valid JSON: {exc}")
+    except ValidationError as exc:
+        return fail(
+            "File is not a valid routes file: "
+            + "; ".join(e["msg"] for e in exc.errors())
+        )
+
+    # Keep the previous routes next to the file in case the import was a
+    # mistake; a single backup is enough to undo the last import.
+    routes_path = Path(app_module.settings.routes_config_path)
+    if routes_path.is_file():
+        backup_path = routes_path.with_suffix(routes_path.suffix + ".bak")
+        backup_path.write_bytes(routes_path.read_bytes())
+        os.chmod(backup_path, routes_path.stat().st_mode & 0o777)
+
+    save_routes(routes_path, new_config)
+    app_module.reload_routes()
+    count = len(new_config.routes)
+    return RedirectResponse(
+        url=f"/admin/?message=Imported+{count}+routes", status_code=303
+    )
 
 
 # --- Settings ---

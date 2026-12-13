@@ -4,7 +4,24 @@
 {% block content %}
 <div style="display: flex; justify-content: space-between; align-items: center;">
   <h2 style="font-size: 1.1rem;">Routes</h2>
-  <a class="btn btn-primary" href="/admin/routes/new">Add route</a>
+  <div class="header-actions">
+    <a class="btn" href="/admin/routes/export" title="Download routes.json (contains broker passwords, if any)">Export</a>
+    <a class="btn" href="/admin/routes/import">Import</a>
+    <a class="btn btn-primary" href="/admin/routes/new">Add route</a>
+  </div>
+</div>
+
+<div class="mqtt-status">
+  <span class="mqtt-status-label">MQTT</span>
+  {% for broker in mqtt_status %}
+  <span class="broker {{ 'up' if broker.connected else 'down' }}"
+        title="{{ 'connected' if broker.connected else ('not connected' ~ (': ' ~ broker.last_error if broker.last_error else '')) }}">
+    <span class="status-dot"></span>{{ broker.host }}:{{ broker.port }}{% if broker.default %} <span class="muted">(default)</span>{% endif %}
+    {% if not broker.connected %}<span class="muted">— not connected</span>{% endif %}
+  </span>
+  {% else %}
+  <span class="muted">no broker in use</span>
+  {% endfor %}
 </div>
 
 {% if message %}
@@ -27,6 +44,7 @@
 </svg>
 <div id="groups">
 {% for group_name, group_routes in groups.items() %}
+{% set group_loop = loop %}
 <section class="group" data-group="{{ group_name }}">
   <div class="group-heading">
     <span class="drag-handle group-handle" title="Drag to move group"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span>
@@ -48,12 +66,22 @@
         {% for route in group_routes %}
         <tr data-path="{{ route.path }}">
           <td class="col-order"><span class="drag-handle route-handle" title="Drag to move route"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span></td>
-          <td class="col-label">{{ route.label }}</td>
+          <td class="col-label">
+            {{ route.label }}
+            <div class="test-result" id="test-result-{{ group_loop.index }}-{{ loop.index }}"></div>
+          </td>
           <td class="col-type"><span class="badge badge-{{ route.type }}">{{ route.type }}</span></td>
           <td class="col-path"><code>{{ route.path }}</code></td>
           <td class="col-topic"><code>{{ route.topic }}</code></td>
           <td class="col-actions">
+            <form class="inline" hx-post="/admin/routes/test"
+                  hx-target="#test-result-{{ group_loop.index }}-{{ loop.index }}"
+                  {% if route.type == "publish" %}hx-confirm="Publish to {{ route.topic }} now? This triggers the real action."{% endif %}>
+              <input type="hidden" name="path" value="{{ route.path }}">
+              <button class="btn btn-small" type="submit" title="{{ 'Publish the payload now' if route.type == 'publish' else 'Show the current value' }}">Test</button>
+            </form>
             <a class="btn btn-small" href="/admin/routes/edit?path={{ route.path | urlencode }}">Edit</a>
+            <a class="btn btn-small" href="/admin/routes/duplicate?path={{ route.path | urlencode }}">Duplicate</a>
             <form class="inline" method="post" action="/admin/routes/delete" data-confirm="Delete route {{ route.label }}?" onsubmit="return confirm(this.dataset.confirm);">
               <input type="hidden" name="path" value="{{ route.path }}">
               <button class="btn btn-small btn-danger" type="submit">Delete</button>

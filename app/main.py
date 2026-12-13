@@ -25,9 +25,7 @@ WATCH_ROUTE_TAG = "watch-route"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     mqtt_publisher.connect()
-    for route in routes_config.routes:
-        if route.type == "subscribe":
-            mqtt_publisher.subscribe(route.topic, qos=route.qos, broker=route.broker)
+    connect_route_brokers()
     yield
     mqtt_publisher.disconnect()
 
@@ -40,22 +38,48 @@ def require_api_key(request: Request) -> None:
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
-def make_publish_handler(route: RouteConfig):
+def publish_route(route: RouteConfig) -> None:
+    """Publish a publish-type route's payload. Raises RuntimeError if the
+    publish fails. Shared by the watch endpoint and the admin test button."""
     assert route.payload is not None, (
         "publish routes are guaranteed a payload by RouteConfig validation"
     )
+    mqtt_publisher.publish(
+        topic=route.topic,
+        payload=route.payload,
+        qos=route.qos,
+        retain=route.retain,
+        broker=route.broker,
+    )
 
+
+def read_route_value(route: RouteConfig) -> str:
+    """Current display value of a subscribe-type route, with json_path and
+    unit applied. Raises LookupError if nothing was received yet, ValueError
+    if the payload can't be evaluated. Shared by the watch endpoint and the
+    admin test button."""
+    raw_value = mqtt_publisher.latest_value(route.topic, broker=route.broker)
+    if raw_value is None:
+        raise LookupError("No value received for this topic yet")
+
+    value = raw_value
+    if route.json_path:
+        try:
+            value = _extract_json_path(raw_value, route.json_path)
+        except (json.JSONDecodeError, KeyError) as exc:
+            raise ValueError(str(exc)) from exc
+
+    if route.unit:
+        value = f"{value} {route.unit}"
+    return value
+
+
+def make_publish_handler(route: RouteConfig):
     async def handler(request: Request):
         require_api_key(request)
 
         try:
-            mqtt_publisher.publish(
-                topic=route.topic,
-                payload=route.payload,
-                qos=route.qos,
-                retain=route.retain,
-                broker=route.broker,
-            )
+            publish_route(route)
         except RuntimeError as exc:
             logger.error("Publish failed for %s: %s", route.path, exc)
             raise HTTPException(status_code=502, detail="MQTT publish failed") from exc
@@ -78,25 +102,15 @@ def make_subscribe_handler(route: RouteConfig):
     async def handler(request: Request):
         require_api_key(request)
 
-        raw_value = mqtt_publisher.latest_value(route.topic, broker=route.broker)
-        if raw_value is None:
+        try:
+            value = read_route_value(route)
+        except LookupError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except ValueError as exc:
+            logger.error("json_path evaluation failed for %s: %s", route.path, exc)
             raise HTTPException(
-                status_code=503, detail="No value received for this topic yet"
-            )
-
-        if route.json_path:
-            try:
-                value = _extract_json_path(raw_value, route.json_path)
-            except (json.JSONDecodeError, KeyError) as exc:
-                logger.error("json_path evaluation failed for %s: %s", route.path, exc)
-                raise HTTPException(
-                    status_code=502, detail="Value could not be evaluated"
-                ) from exc
-        else:
-            value = raw_value
-
-        if route.unit:
-            value = f"{value} {route.unit}"
+                status_code=502, detail="Value could not be evaluated"
+            ) from exc
 
         return PlainTextResponse(value)
 
@@ -136,7 +150,16 @@ def reload_routes() -> None:
     new_config = load_routes(settings.routes_config_path)
     routes_config = new_config
     rebuild_watch_routes()
+    connect_route_brokers()
+
+
+def connect_route_brokers() -> None:
+    """Connect every broker the routes use and subscribe all subscribe-type
+    topics, and close connections to brokers no route uses anymore.
+    Idempotent: existing connections and subscriptions are kept."""
+    mqtt_publisher.close_unused([route.broker for route in routes_config.routes])
     for route in routes_config.routes:
+        mqtt_publisher.ensure_connected(route.broker)
         if route.type == "subscribe":
             mqtt_publisher.subscribe(route.topic, qos=route.qos, broker=route.broker)
 
@@ -176,7 +199,18 @@ async def endpoints(request: Request):
 
 @app.get("/healthz")
 async def healthz():
-    return {"status": "ok", "routes": len(routes_config.routes)}
+    # Always 200 while the app is up, even if a broker is unreachable:
+    # the admin UI must stay reachable (e.g. through a reverse proxy that
+    # drops unhealthy containers) to fix a broken MQTT config. Broker
+    # state is reported as counts only, since this endpoint is
+    # unauthenticated and shouldn't leak broker hostnames.
+    brokers = mqtt_publisher.status()
+    connected = sum(1 for b in brokers if b["connected"])
+    return {
+        "status": "ok" if connected == len(brokers) else "degraded",
+        "routes": len(routes_config.routes),
+        "mqtt": {"connected": connected, "total": len(brokers)},
+    }
 
 
 from . import admin

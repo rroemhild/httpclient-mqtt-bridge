@@ -133,6 +133,49 @@
     .grip { width: 0.6rem; height: 1rem; fill: currentColor; display: block; }
     .drag-handle-sample { color: var(--muted); display: inline-block; vertical-align: -0.15rem; }
     .drag-ghost { opacity: 0.4; background: var(--surface); }
+    .header-actions { display: flex; gap: 0.5rem; }
+    .muted { color: var(--muted); }
+    .mqtt-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem 1.2rem;
+      font-size: 0.85rem;
+      margin: 0.25rem 0 1rem;
+    }
+    .mqtt-status-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .status-dot {
+      display: inline-block;
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      margin-right: 0.35rem;
+      vertical-align: 0.05rem;
+    }
+    .broker.up .status-dot { background: #059669; }
+    .broker.down .status-dot { background: var(--danger); }
+    .broker.down { color: var(--danger); }
+    .test-result { font-size: 0.78rem; font-weight: 400; }
+    .test-result:empty { display: none; }
+    .test-result-text {
+      display: inline-block;
+      max-width: 22rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: bottom;
+    }
+    .test-result-text.ok { color: #059669; }
+    .test-result-text.fail { color: var(--danger); }
+    @media (prefers-color-scheme: dark) {
+      .broker.up .status-dot { background: #34d399; }
+      .test-result-text.ok { color: #34d399; }
+    }
     .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.5rem; }
     .btn {
       display: inline-block;

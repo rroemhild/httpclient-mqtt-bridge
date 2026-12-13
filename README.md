@@ -278,7 +278,15 @@ curl -H "Authorization: changeme-please-generate-a-real-secret" \
   "http://localhost:8100/garmin/checkin"
 ```
 
-Health check without auth: `GET /healthz`.
+Health check without auth: `GET /healthz`. It answers 200 as long as
+the app is running, e.g.
+`{"status": "ok", "routes": 12, "mqtt": {"connected": 2, "total": 2}}`.
+If a broker is unreachable, `status` is `degraded` but the response is
+still 200: the web UI must stay reachable (also behind proxies that
+drop unhealthy containers) so a broken MQTT config can be fixed. Broker
+state is reported as counts only, so the unauthenticated endpoint
+doesn't reveal broker hostnames. The Docker image's `HEALTHCHECK` uses
+this endpoint.
 
 ## Web UI
 
@@ -310,6 +318,28 @@ key is already the single source of truth for access.
   `routes.json` and is used as-is for the menu under `/endpoints`. Paths
   don't change when reordering, so watch URLs keep working. To move a
   route to a different group, change its group in the edit form.
+- **Test**: the *Test* button next to a route runs it from the browser,
+  so you can check a route without the watch. For `publish` routes it
+  sends the payload (after a confirmation, since it triggers the real
+  action); for `subscribe` routes it shows the current value, with
+  `json_path` and `unit` applied, exactly as the watch would get it.
+- **Duplicate**: opens the add form prefilled with a copy of the route
+  (label suffixed with "(copy)"). A broker password of the original is
+  kept unless you enter a new one. The copy is placed right below the
+  original.
+- **MQTT status**: the top of the route list shows every broker in use
+  (the default one and any per-route `broker`) and whether it is
+  connected. Brokers are connected at startup and whenever routes
+  change, so a per-route broker is ready before its first request;
+  connections to brokers no route uses anymore are closed.
+- **Export / Import**: *Export* downloads the current routes as
+  `routes-YYYY-MM-DD.json`. Note that it contains per-route broker
+  passwords, if any. *Import* uploads such a file and **replaces all
+  routes**; the file is validated first and rejected as a whole if
+  anything is wrong. The previous routes are kept as `routes.json.bak`
+  next to `routes.json`, so the last import can be undone on the server.
+  Watches keep their current menu until the endpoint definition is
+  reloaded on the watch.
 - **Settings** (`/admin/settings`): edit the default MQTT connection
   (host, port, username, password, TLS, client ID). The
   `api_key` itself is shown but not editable here — change it via

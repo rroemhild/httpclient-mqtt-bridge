@@ -13,3 +13,4 @@ wheels/
 # Local config with secrets (API key, MQTT credentials)
 config.json
 routes.json
+routes.json.bak
