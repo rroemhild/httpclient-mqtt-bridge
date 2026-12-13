@@ -20,7 +20,7 @@ from dataclasses import dataclass
 class Node:
     node_id: str
     name: str
-    url: str | None = None
+    path: str | None = None
     children: list["Node"] | None = None
 
 
@@ -52,7 +52,7 @@ def parse_endpoints(definition: str) -> Node:
         if len(parts) == 2:
             node = Node(node_id=parts[0], name=parts[1], children=[])
         elif len(parts) >= 3:
-            node = Node(node_id=parts[0], name=parts[1], url=",".join(parts[2:]))
+            node = Node(node_id=parts[0], name=parts[1], path=",".join(parts[2:]))
         else:
             continue
 
@@ -78,7 +78,7 @@ def parse_endpoints(definition: str) -> Node:
 def print_menu(node: Node) -> None:
     print(f"\n== {node.name} ==")
     for i, child in enumerate(node.children, start=1):
-        marker = "  " if child.url else "> "
+        marker = "  " if child.path else "> "
         print(f"{marker}{i}. {child.name}")
     print("  0. Back" if node.name != "All" else "  0. Quit")
 
@@ -97,7 +97,7 @@ def call_route(url: str, api_key: str) -> None:
         print(f"-> could not reach server: {exc.reason}")
 
 
-def navigate(root: Node, api_key: str) -> None:
+def navigate(root: Node, base_url: str, api_key: str) -> None:
     path = [root]
     while True:
         current = path[-1]
@@ -115,8 +115,8 @@ def navigate(root: Node, api_key: str) -> None:
             continue
 
         selected = current.children[int(choice) - 1]
-        if selected.url:
-            call_route(selected.url, api_key)
+        if selected.path:
+            call_route(f"{base_url}{selected.path}", api_key)
         else:
             path.append(selected)
 
@@ -131,15 +131,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    endpoints_url = f"{args.base_url.rstrip('/')}/endpoints"
-    definition = fetch(endpoints_url, args.api_key)
+    base_url = args.base_url.rstrip("/")
+    definition = fetch(f"{base_url}/endpoints", args.api_key)
     root = parse_endpoints(definition)
 
     if not root.children:
         print("No routes found in the endpoint definition.")
         sys.exit(1)
 
-    navigate(root, args.api_key)
+    navigate(root, base_url, args.api_key)
 
 
 if __name__ == "__main__":

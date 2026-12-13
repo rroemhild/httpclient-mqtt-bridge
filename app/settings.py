@@ -12,7 +12,6 @@ logger = logging.getLogger("httpclient_mqtt_bridge")
 class Settings(BaseModel):
     api_key: str
     routes_config_path: str = "routes.json"
-    base_url: str | None = None
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     mqtt_username: str | None = None
@@ -50,7 +49,6 @@ def _create_default_config_file(config_path: Path) -> dict:
 _ENV_OVERRIDES = {
     "api_key": ("API_KEY", str),
     "routes_config_path": ("ROUTES_CONFIG_PATH", str),
-    "base_url": ("BASE_URL", str),
     "mqtt_host": ("MQTT_HOST", str),
     "mqtt_port": ("MQTT_PORT", int),
     "mqtt_username": ("MQTT_USERNAME", str),

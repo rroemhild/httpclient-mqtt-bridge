@@ -74,7 +74,6 @@ via file or env.
 {
   "api_key": "changeme-please-generate-a-real-secret",
   "routes_config_path": "routes.json",
-  "base_url": "https://bridge.example.net",
   "mqtt_host": "localhost",
   "mqtt_port": 1883,
   "mqtt_username": null,
@@ -88,7 +87,6 @@ via file or env.
 |-----------------------|-----------------------|---------------------------|---------------------------------------------|
 | `api_key`             | `API_KEY`             | – (required)              | System-wide API key, see below              |
 | `routes_config_path`  | `ROUTES_CONFIG_PATH`  | `routes.json`             | Path to the route config                    |
-| `base_url`            | `BASE_URL`             | –                         | Public HTTPS base URL, see HttpClient section |
 | `mqtt_host`           | `MQTT_HOST`            | `localhost`               | Broker hostname                             |
 | `mqtt_port`           | `MQTT_PORT`            | `1883`                    | Broker port                                 |
 | `mqtt_username`       | `MQTT_USERNAME`        | –                         | Optional MQTT username                      |
@@ -249,20 +247,16 @@ Authorization: <API_KEY>
 
 `GET /endpoints` generates the endpoint definition from `routes.json` in
 the HttpClient format (see the app documentation for the respective
-platform). Routes are grouped by `group` and labeled with `label`. This
-endpoint is also protected by the `Authorization` header. The format is
-identical on Garmin and Wear OS, so the following steps apply to both.
+platform). Routes are grouped by `group` and labeled with `label`, and
+listed with their relative path (e.g. `/r/living-room/light-on`) — the
+app resolves each route against the Base URL it's already configured
+with. This endpoint is also protected by the `Authorization` header. The
+format is identical on Garmin and Wear OS, so the following steps apply
+to both.
 
 Configure the auth header once, globally, in HttpClient
 (`Authorization: <API_KEY>`), so it is sent automatically both when
 fetching `/endpoints` and on every individual request.
-
-For the generated URLs to be reachable from the watch, `base_url` must
-be set to the publicly reachable **HTTPS** address of the bridge (e.g.
-`https://bridge.example.net`). Without it, the address is derived from
-the incoming request, which isn't reliable behind a reverse proxy
-depending on header forwarding — set `base_url` explicitly for
-production use.
 
 In the HttpClient app, set "Base URL" to `https://bridge.example.net/`
 (the app automatically appends `/endpoints`) and set "Endpoint Definition
@@ -311,7 +305,7 @@ key is already the single source of truth for access.
   under `/endpoints` always reflects the current paths, so watches pick
   up the change the next time they refresh it.
 - **Settings** (`/admin/settings`): edit the default MQTT connection
-  (host, port, username, password, TLS, client ID) and `base_url`. The
+  (host, port, username, password, TLS, client ID). The
   `api_key` itself is shown but not editable here — change it via
   `config.json` or the `API_KEY` environment variable directly, so the
   UI can't lock you out of itself.

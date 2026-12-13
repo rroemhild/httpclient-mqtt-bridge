@@ -1,7 +1,6 @@
 {
   "api_key": "changeme-please-generate-a-real-secret",
   "routes_config_path": "routes.json",
-  "base_url": "https://bridge.example.net",
   "mqtt_host": "localhost",
   "mqtt_port": 1883,
   "mqtt_username": null,

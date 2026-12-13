@@ -23,11 +23,6 @@
 
 <form method="post" action="/admin/settings">
   <div class="field">
-    <label for="base_url">Base URL</label>
-    <input type="text" id="base_url" name="base_url" value="{{ settings.base_url or '' }}" placeholder="https://bridge.example.net">
-  </div>
-
-  <div class="field">
     <label for="mqtt_host">MQTT host</label>
     <input type="text" id="mqtt_host" name="mqtt_host" value="{{ settings.mqtt_host }}" required>
   </div>

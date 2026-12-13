@@ -404,7 +404,6 @@ async def settings_update(request: Request):
 
     form = dict(await request.form())
     data = app_module.settings.model_dump()
-    data["base_url"] = form.get("base_url", "").strip() or None
     data["mqtt_host"] = form.get("mqtt_host", "").strip()
     data["mqtt_port"] = int(form.get("mqtt_port") or 1883)
     data["mqtt_username"] = form.get("mqtt_username", "").strip() or None

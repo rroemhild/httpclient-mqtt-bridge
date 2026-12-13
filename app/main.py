@@ -158,7 +158,6 @@ rebuild_watch_routes()
 @app.get("/endpoints", response_class=PlainTextResponse)
 async def endpoints(request: Request):
     require_api_key(request)
-    base_url = settings.base_url or str(request.base_url).rstrip("/")
 
     groups: dict[str, list[RouteConfig]] = {}
     for route in routes_config.routes:
@@ -170,8 +169,7 @@ async def endpoints(request: Request):
         lines.append(f"-- {group_id},{group_name}")
         for route in group_routes:
             route_id = f"{group_id}_{slugify(route.label)}"
-            url = f"{base_url}{route.path}"
-            lines.append(f"--- {route_id},{route.label},{url}")
+            lines.append(f"--- {route_id},{route.label},{route.path}")
 
     return "\n".join(lines)
 
