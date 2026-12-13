@@ -304,6 +304,12 @@ key is already the single source of truth for access.
   otherwise has no meaning of its own — the endpoint definition served
   under `/endpoints` always reflects the current paths, so watches pick
   up the change the next time they refresh it.
+- **Order**: drag the grip handle (⋮⋮) next to a route to move it within its
+  group, or the one next to a group heading to move the whole group. The
+  new order is saved immediately; it's simply the order of the list in
+  `routes.json` and is used as-is for the menu under `/endpoints`. Paths
+  don't change when reordering, so watch URLs keep working. To move a
+  route to a different group, change its group in the edit form.
 - **Settings** (`/admin/settings`): edit the default MQTT connection
   (host, port, username, password, TLS, client ID). The
   `api_key` itself is shown but not editable here — change it via

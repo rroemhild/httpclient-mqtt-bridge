@@ -4,7 +4,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import (
+    HTMLResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import ValidationError
@@ -379,6 +384,39 @@ async def route_delete(request: Request, path: str = Form(...)):
     save_routes(app_module.settings.routes_config_path, updated_config)
     app_module.reload_routes()
     return RedirectResponse(url="/admin/?message=Route+deleted", status_code=303)
+
+
+# --- Ordering ---
+#
+# Order is purely the order of the list in routes.json: groups appear in
+# the order of their first route, routes in list order within a group.
+# The dashboard sends the complete new order after every drag & drop;
+# paths stay the same, so watch URLs keep working and only the
+# /endpoints menu order changes.
+
+
+@router.post("/routes/reorder")
+async def routes_reorder(request: Request):
+    if not _is_authenticated(request):
+        return PlainTextResponse("Not logged in", status_code=401)
+
+    form = await request.form()
+    new_order = form.getlist("path")
+    by_path = {r.path: r for r in app_module.routes_config.routes}
+
+    # The submitted order must contain every current route exactly once.
+    # Anything else means the page is stale (e.g. a route was added or
+    # deleted in another tab), so refuse instead of guessing.
+    if sorted(new_order) != sorted(by_path):
+        return PlainTextResponse(
+            "Routes changed in the meantime, please reload the page.",
+            status_code=409,
+        )
+
+    routes = [by_path[path] for path in new_order]
+    save_routes(app_module.settings.routes_config_path, BridgeConfig(routes=routes))
+    app_module.reload_routes()
+    return Response(status_code=204)
 
 
 # --- Settings ---

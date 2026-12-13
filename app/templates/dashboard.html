@@ -10,42 +10,115 @@
 {% if message %}
 <div class="toast">{{ message }}</div>
 {% endif %}
+<div class="error" id="reorder-error" hidden></div>
 
 {% if not groups %}
 <div class="empty">No routes configured yet.</div>
+{% else %}
+<p class="hint">Drag <span class="drag-handle-sample"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span> to change the order of groups and of routes within a group. The order is saved immediately and used for the menu on the watch.</p>
 {% endif %}
 
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="grip-icon" viewBox="0 0 10 16">
+    <circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/>
+    <circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/>
+    <circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/>
+  </symbol>
+</svg>
+<div id="groups">
 {% for group_name, group_routes in groups.items() %}
-<h3 class="group-heading">{{ group_name }}</h3>
-<div class="table-scroll">
-  <table class="routes-table">
-    <thead>
-      <tr>
-        <th>Label</th>
-        <th>Type</th>
-        <th>Path</th>
-        <th>Topic</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for route in group_routes %}
-      <tr>
-        <td class="col-label">{{ route.label }}</td>
-        <td class="col-type"><span class="badge badge-{{ route.type }}">{{ route.type }}</span></td>
-        <td class="col-path"><code>{{ route.path }}</code></td>
-        <td class="col-topic"><code>{{ route.topic }}</code></td>
-        <td class="col-actions">
-          <a class="btn btn-small" href="/admin/routes/edit?path={{ route.path | urlencode }}">Edit</a>
-          <form class="inline" method="post" action="/admin/routes/delete" onsubmit="return confirm('Delete route {{ route.label }}?');">
-            <input type="hidden" name="path" value="{{ route.path }}">
-            <button class="btn btn-small btn-danger" type="submit">Delete</button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+<section class="group" data-group="{{ group_name }}">
+  <div class="group-heading">
+    <span class="drag-handle group-handle" title="Drag to move group"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span>
+    <h3>{{ group_name }}</h3>
+  </div>
+  <div class="table-scroll">
+    <table class="routes-table">
+      <thead>
+        <tr>
+          <th class="col-order"></th>
+          <th>Label</th>
+          <th>Type</th>
+          <th>Path</th>
+          <th>Topic</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody class="route-list">
+        {% for route in group_routes %}
+        <tr data-path="{{ route.path }}">
+          <td class="col-order"><span class="drag-handle route-handle" title="Drag to move route"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span></td>
+          <td class="col-label">{{ route.label }}</td>
+          <td class="col-type"><span class="badge badge-{{ route.type }}">{{ route.type }}</span></td>
+          <td class="col-path"><code>{{ route.path }}</code></td>
+          <td class="col-topic"><code>{{ route.topic }}</code></td>
+          <td class="col-actions">
+            <a class="btn btn-small" href="/admin/routes/edit?path={{ route.path | urlencode }}">Edit</a>
+            <form class="inline" method="post" action="/admin/routes/delete" onsubmit="return confirm('Delete route {{ route.label }}?');">
+              <input type="hidden" name="path" value="{{ route.path }}">
+              <button class="btn btn-small btn-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endfor %}
+</div>
+
+<script src="/admin/static/sortable.min.js"></script>
+<script>
+  (function () {
+    const errorBox = document.getElementById("reorder-error");
+
+    // Send the complete order (all paths, top to bottom) to the server.
+    // Groups are implied: the server keeps routes of one group together
+    // and orders groups by their first route.
+    async function saveOrder() {
+      const body = new URLSearchParams();
+      document.querySelectorAll("#groups tr[data-path]").forEach((row) => {
+        body.append("path", row.dataset.path);
+      });
+      try {
+        const response = await fetch("/admin/routes/reorder", {
+          method: "POST",
+          body,
+          credentials: "same-origin",
+        });
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+        errorBox.hidden = true;
+      } catch (err) {
+        errorBox.textContent =
+          "Order could not be saved: " + err.message + " The page will reload.";
+        errorBox.hidden = false;
+        setTimeout(() => location.reload(), 2500);
+      }
+    }
+
+    const options = {
+      animation: 150,
+      ghostClass: "drag-ghost",
+      onEnd: (evt) => {
+        if (evt.oldIndex !== evt.newIndex) saveOrder();
+      },
+    };
+
+    Sortable.create(document.getElementById("groups"), {
+      ...options,
+      handle: ".group-handle",
+      draggable: ".group",
+    });
+
+    // One list per group without a shared "group" option, so routes can
+    // only be reordered within their own group (moving a route to another
+    // group would change its path; that stays in the edit form).
+    document.querySelectorAll(".route-list").forEach((list) => {
+      Sortable.create(list, { ...options, handle: ".route-handle" });
+    });
+  })();
+</script>
 {% endblock %}
