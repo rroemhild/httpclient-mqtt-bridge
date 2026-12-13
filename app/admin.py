@@ -16,7 +16,12 @@ from pydantic import ValidationError
 
 from . import main as app_module
 from .routes import BridgeConfig, RouteConfig, generate_path, save_routes
-from .settings import Settings, default_config_path, save_settings
+from .settings import (
+    Settings,
+    api_key_matches,
+    default_config_path,
+    save_settings,
+)
 
 SESSION_COOKIE = "admin_session"
 SESSION_MAX_AGE = 60 * 60 * 12  # 12 hours
@@ -53,6 +58,17 @@ def _check_login_rate_limit(request: Request) -> bool:
 
 def _reset_login_rate_limit(request: Request) -> None:
     _login_attempts.pop(_client_ip(request), None)
+
+
+def _is_https(request: Request) -> bool:
+    """Whether the browser reached us over HTTPS, directly or via a reverse
+    proxy that terminates TLS. X-Forwarded-Proto is trusted here even
+    without a trusted-proxy list: a spoofed value can only make the cookie
+    stricter (Secure), never weaker."""
+    if request.url.scheme == "https":
+        return True
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    return forwarded.split(",")[0].strip().lower() == "https"
 
 
 def _serializer() -> URLSafeTimedSerializer:
@@ -129,7 +145,7 @@ async def login_submit(request: Request, api_key: str = Form(...)):
             status_code=429,
         )
 
-    if api_key != app_module.settings.api_key:
+    if not api_key_matches(api_key, app_module.settings.api_key):
         return templates.TemplateResponse(
             request,
             "login.html",
@@ -146,6 +162,7 @@ async def login_submit(request: Request, api_key: str = Form(...)):
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
+        secure=_is_https(request),
     )
     return response
 

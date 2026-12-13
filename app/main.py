@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .mqtt_client import MqttPublisher
 from .routes import RouteConfig, load_routes, slugify
-from .settings import load_settings
+from .settings import api_key_matches, load_settings
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("httpclient_mqtt_bridge")
@@ -36,7 +36,7 @@ app = FastAPI(title="HttpClient MQTT Bridge", lifespan=lifespan)
 
 
 def require_api_key(request: Request) -> None:
-    if request.headers.get("Authorization") != settings.api_key:
+    if not api_key_matches(request.headers.get("Authorization"), settings.api_key):
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 

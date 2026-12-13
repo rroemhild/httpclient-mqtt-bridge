@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 import os
@@ -90,3 +91,12 @@ def save_settings(path: str | Path, settings: Settings) -> None:
     tmp_path = config_path.with_suffix(config_path.suffix + ".tmp")
     tmp_path.write_text(payload + "\n", encoding="utf-8")
     os.replace(tmp_path, config_path)
+
+
+def api_key_matches(candidate: str | None, expected: str) -> bool:
+    """Constant-time comparison so response timing doesn't leak how much
+    of the key was right. Compares bytes, since compare_digest only
+    accepts ASCII-only str."""
+    if candidate is None:
+        return False
+    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
