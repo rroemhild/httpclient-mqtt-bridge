@@ -1,1 +1,1 @@
-<span class="test-result-text {{ 'ok' if ok else 'fail' }}" title="{{ text }}">{{ '✓' if ok else '✗' }} {{ text }}</span>
+<span class="test-result-text {{ 'ok' if ok else 'fail' }}" title="{{ text }}"><svg class="icon" style="width: 14px; height: 14px"><use href="#i-{{ 'check' if ok else 'alert' }}"></use></svg>{{ text }}</span>

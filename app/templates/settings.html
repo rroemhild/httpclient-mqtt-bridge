@@ -1,56 +1,78 @@
 {% extends "base.html" %}
 {% block title %}Settings — HttpClient MQTT Bridge{% endblock %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h2 style="font-size: 1.1rem;">Settings</h2>
-
-{% if message %}
-<div class="toast">{{ message }}</div>
-{% endif %}
-{% if error %}
-<div class="error">{{ error }}</div>
-{% endif %}
-
-<div class="field">
-  <label>API key</label>
-  <input type="text" value="••••••••••••" disabled>
+<div class="page-header">
+  <div>
+    <h1>Settings</h1>
+    <p>Default MQTT connection, used by every route without an alternate broker.</p>
+  </div>
 </div>
-<p style="color: var(--muted); font-size: 0.85rem; margin-top: -0.5rem;">
-  The API key itself is never shown or sent to the browser here. It can't
-  be changed on this page either — edit <code>config.json</code> or the
-  <code>API_KEY</code> environment variable directly to avoid locking
-  yourself out.
-</p>
+
+{% if error %}
+<div class="alert alert-error"><svg class="icon"><use href="#i-alert"></use></svg><span>{{ error }}</span></div>
+{% endif %}
 
 <form method="post" action="/admin/settings">
-  <div class="field">
-    <label for="mqtt_host">MQTT host</label>
-    <input type="text" id="mqtt_host" name="mqtt_host" value="{{ settings.mqtt_host }}" required>
-  </div>
+  <section class="card">
+    <div class="card-header">
+      <h2><svg class="icon"><use href="#i-server"></use></svg>Default MQTT broker</h2>
+      <p>Changes reconnect immediately, no restart needed.</p>
+    </div>
+    <div class="card-body">
+      <div class="grid-2">
+        <div class="field">
+          <label for="mqtt_host">Host</label>
+          <input type="text" id="mqtt_host" name="mqtt_host" value="{{ settings.mqtt_host }}" required autocapitalize="off" autocorrect="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="mqtt_port">Port</label>
+          <input type="number" id="mqtt_port" name="mqtt_port" value="{{ settings.mqtt_port }}" required inputmode="numeric">
+        </div>
+      </div>
+      <div class="grid-2 even">
+        <div class="field">
+          <label for="mqtt_username">Username</label>
+          <input type="text" id="mqtt_username" name="mqtt_username" value="{{ settings.mqtt_username or '' }}" autocomplete="off" autocapitalize="off">
+        </div>
+        <div class="field">
+          <label for="mqtt_password">Password</label>
+          <input type="password" id="mqtt_password" name="mqtt_password" autocomplete="new-password" placeholder="{{ 'unchanged' if settings.mqtt_password else '' }}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="mqtt_client_id">Client ID</label>
+        <input type="text" class="mono" id="mqtt_client_id" name="mqtt_client_id" value="{{ settings.mqtt_client_id }}" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <p class="field-help">Must be unique per broker. Two clients with the same ID keep disconnecting each other.</p>
+      </div>
+      <div class="field">
+        <label class="switch">
+          <span class="switch-text"><strong>TLS</strong><small>Encrypt the connection to the broker</small></span>
+          <input type="checkbox" name="mqtt_tls" value="true" {{ "checked" if settings.mqtt_tls else "" }}>
+          <span class="switch-track"></span>
+        </label>
+      </div>
+    </div>
+  </section>
 
-  <div class="field">
-    <label for="mqtt_port">MQTT port</label>
-    <input type="number" id="mqtt_port" name="mqtt_port" value="{{ settings.mqtt_port }}" required>
-  </div>
+  <section class="card">
+    <div class="card-header">
+      <h2><svg class="icon"><use href="#i-key"></use></svg>API key</h2>
+    </div>
+    <div class="card-body">
+      <div class="field">
+        <input type="text" value="••••••••••••••••" disabled aria-label="API key (hidden)">
+        <p class="field-help">
+          Never shown or sent to the browser, and not editable here so you can't
+          lock yourself out. Change it in <code>config.json</code> or via the
+          <code>API_KEY</code> environment variable.
+        </p>
+      </div>
+    </div>
+  </section>
 
-  <div class="field">
-    <label for="mqtt_username">MQTT username</label>
-    <input type="text" id="mqtt_username" name="mqtt_username" value="{{ settings.mqtt_username or '' }}">
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-check"></use></svg>Save settings</button>
   </div>
-
-  <div class="field">
-    <label for="mqtt_password">MQTT password</label>
-    <input type="password" id="mqtt_password" name="mqtt_password" placeholder="{{ 'unchanged' if settings.mqtt_password else '' }}">
-  </div>
-
-  <div class="field">
-    <label><input type="checkbox" name="mqtt_tls" value="true" {{ "checked" if settings.mqtt_tls else "" }} style="width: auto; margin-right: 0.4rem;">TLS</label>
-  </div>
-
-  <div class="field">
-    <label for="mqtt_client_id">MQTT client ID</label>
-    <input type="text" id="mqtt_client_id" name="mqtt_client_id" value="{{ settings.mqtt_client_id }}">
-  </div>
-
-  <button class="btn btn-primary" type="submit">Save</button>
 </form>
 {% endblock %}

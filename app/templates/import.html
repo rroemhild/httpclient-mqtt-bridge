@@ -1,32 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Import routes — HttpClient MQTT Bridge{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block head %}
+<style>
+  .dropzone {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    padding: 2rem 1rem; text-align: center;
+    border: 2px dashed var(--border-strong); border-radius: var(--radius);
+    background: var(--surface-2); color: var(--muted); cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .dropzone .icon { width: 28px; height: 28px; color: var(--accent); }
+  .dropzone strong { color: var(--fg); font-weight: 600; }
+  .dropzone .file-name { font-size: 0.85rem; }
+  .dropzone .file-name.chosen { font-family: var(--mono); color: var(--fg); }
+  ul.notes { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.88rem; }
+  ul.notes li + li { margin-top: 0.35rem; }
+</style>
+{% endblock %}
 {% block content %}
-<h2 style="font-size: 1.1rem;">Import routes</h2>
+<a class="back-link" href="/admin/"><svg class="icon"><use href="#i-back"></use></svg>Routes</a>
+<div class="page-header">
+  <div>
+    <h1>Import routes</h1>
+    <p>Upload a file previously downloaded via <em>Export routes</em>.</p>
+  </div>
+</div>
 
 {% if error %}
-<div class="error">{{ error }}</div>
+<div class="alert alert-error"><svg class="icon"><use href="#i-alert"></use></svg><span>{{ error }}</span></div>
 {% endif %}
 
-<p class="hint">
-  Upload a routes file previously downloaded via <em>Export</em>. The import
-  <strong>replaces all {{ route_count }} current routes</strong>. The previous
-  routes are kept as <code>routes.json.bak</code> next to <code>routes.json</code>,
-  so the last import can be undone on the server.
-</p>
-<p class="hint">
-  Watches keep their current menu until you reload the endpoint definition
-  on the watch. Routes whose path changed or disappeared answer with 404
-  until then.
-</p>
+<div class="alert alert-info">
+  <svg class="icon"><use href="#i-alert"></use></svg>
+  <span>The import <strong>replaces all {{ route_count }} current routes</strong>. The previous routes are kept as <code>routes.json.bak</code> on the server.</span>
+</div>
 
 <form method="post" action="/admin/routes/import" enctype="multipart/form-data"
       onsubmit="return confirm(this.dataset.confirm);"
       data-confirm="Replace all {{ route_count }} current routes with the uploaded file?">
-  <div class="field">
-    <label for="file">Routes file (JSON)</label>
-    <input type="file" id="file" name="file" accept=".json,application/json" required>
+  <section class="card">
+    <div class="card-body">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file" name="file" accept=".json,application/json" required>
+        <svg class="icon"><use href="#i-file"></use></svg>
+        <strong>Choose a routes file</strong>
+        <span class="file-name" id="file-name">or drop it here (JSON, max. 1 MB)</span>
+      </label>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-body">
+      <ul class="notes">
+        <li>The file is checked completely first; if anything is invalid, nothing changes.</li>
+        <li>Watches keep their current menu until you reload it on the watch. Routes that no longer exist answer with 404 until then.</li>
+      </ul>
+    </div>
+  </section>
+  <div class="form-actions">
+    <a class="btn" href="/admin/">Cancel</a>
+    <button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-upload"></use></svg>Import</button>
   </div>
-  <button class="btn btn-primary" type="submit">Import</button>
-  <a class="btn" href="/admin/">Cancel</a>
 </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const zone = document.getElementById("dropzone");
+    const input = document.getElementById("file");
+    const nameEl = document.getElementById("file-name");
+    input.addEventListener("change", () => {
+      if (input.files.length) {
+        nameEl.textContent = input.files[0].name;
+        nameEl.classList.add("chosen");
+      }
+    });
+    ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, () => zone.classList.add("dragover")));
+    ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, () => zone.classList.remove("dragover")));
+  })();
+</script>
 {% endblock %}

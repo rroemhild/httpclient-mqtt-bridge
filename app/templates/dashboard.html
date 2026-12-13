@@ -1,104 +1,208 @@
 {% extends "base.html" %}
 {% block title %}Routes — HttpClient MQTT Bridge{% endblock %}
-{% block main_class %}wide{% endblock %}
+{% block head %}
+<style>
+  .status-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+
+  .group { margin-bottom: 1.25rem; }
+  .group-head { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.25rem 0.5rem; }
+  .group-head h2 { font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .group-count { font-size: 0.75rem; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 0 0.45rem; }
+
+  .route-list { list-style: none; margin: 0; padding: 0; }
+  .route {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "grip main actions";
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.8rem 1rem 0.8rem 0.5rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .route:first-child { border-top: none; border-radius: var(--radius) var(--radius) 0 0; }
+  .route:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+  .route:only-child { border-radius: var(--radius); }
+  .route:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+
+  .drag-handle {
+    grid-area: grip;
+    display: grid; place-items: center;
+    width: 28px; height: 36px; border-radius: 6px;
+    color: var(--border-strong); cursor: grab; touch-action: none; user-select: none;
+  }
+  .drag-handle:hover { color: var(--muted); background: var(--surface-2); }
+  .drag-handle:active { cursor: grabbing; }
+  .grip { width: 10px; height: 16px; fill: currentColor; }
+  .group-head .drag-handle { width: 24px; height: 28px; }
+  .drag-ghost { opacity: 0.35; }
+  .drag-chosen { box-shadow: var(--shadow-md); }
+
+  .route-main { grid-area: main; min-width: 0; }
+  .route-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  .route-title strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-meta { display: flex; gap: 0.15rem 1rem; flex-wrap: wrap; margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+  .route-meta span { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0; max-width: 100%; }
+  .route-meta code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-meta .icon { width: 13px; height: 13px; }
+
+  .route-actions { grid-area: actions; display: flex; align-items: center; gap: 0.25rem; }
+
+  .test-result:empty { display: none; }
+  .test-result { margin-top: 0.4rem; }
+  .test-result-text {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    max-width: 100%; padding: 0.15rem 0.55rem; border-radius: 6px;
+    font-size: 0.8rem; font-weight: 500;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .test-result-text.ok { background: var(--success-soft); color: var(--success); }
+  .test-result-text.fail { background: var(--danger-soft); color: var(--danger); }
+
+  .empty { text-align: center; padding: 3rem 1.5rem; }
+  .empty-icon {
+    width: 52px; height: 52px; margin: 0 auto 1rem; border-radius: 14px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+  }
+  .empty h2 { font-size: 1.05rem; margin-bottom: 0.35rem; }
+  .empty p { color: var(--muted); margin: 0 auto 1.25rem; max-width: 380px; font-size: 0.9rem; }
+
+  .hint { color: var(--muted); font-size: 0.8rem; margin: 0.25rem 0.25rem 0; display: flex; align-items: center; gap: 0.4rem; }
+  .hint .grip { color: var(--border-strong); }
+
+  @media (max-width: 639px) {
+    .page-actions .btn-label { display: none; }
+    .page-actions .btn-primary { width: 38px; padding: 0; }
+    .route {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "grip main" ". actions";
+      padding: 0.75rem 0.75rem 0.65rem 0.35rem;
+    }
+    .route-actions { margin-top: 0.4rem; }
+    .route-actions .btn { height: 36px; }
+    .route-actions .icon-btn { width: 38px; height: 38px; }
+  }
+</style>
+{% endblock %}
 {% block content %}
-<div style="display: flex; justify-content: space-between; align-items: center;">
-  <h2 style="font-size: 1.1rem;">Routes</h2>
-  <div class="header-actions">
-    <a class="btn" href="/admin/routes/export" title="Download routes.json (contains broker passwords, if any)">Export</a>
-    <a class="btn" href="/admin/routes/import">Import</a>
-    <a class="btn btn-primary" href="/admin/routes/new">Add route</a>
+<div class="page-header">
+  <div>
+    <h1>Routes</h1>
+    <p>Buttons and values shown on the watch, grouped like its menu.</p>
+  </div>
+  <div class="page-actions">
+    <details class="menu">
+      <summary class="btn" title="More actions" aria-label="More actions"><svg class="icon"><use href="#i-more"></use></svg></summary>
+      <div class="menu-panel">
+        <a class="menu-item" href="/admin/routes/export" title="Contains broker passwords, if any">
+          <svg class="icon"><use href="#i-download"></use></svg>Export routes
+        </a>
+        <a class="menu-item" href="/admin/routes/import">
+          <svg class="icon"><use href="#i-upload"></use></svg>Import routes
+        </a>
+      </div>
+    </details>
+    <a class="btn btn-primary" href="/admin/routes/new" title="Add route" aria-label="Add route">
+      <svg class="icon"><use href="#i-plus"></use></svg><span class="btn-label">Add route</span>
+    </a>
   </div>
 </div>
 
-<div class="mqtt-status">
-  <span class="mqtt-status-label">MQTT</span>
+<div class="status-row">
   {% for broker in mqtt_status %}
-  <span class="broker {{ 'up' if broker.connected else 'down' }}"
-        title="{{ 'connected' if broker.connected else ('not connected' ~ (': ' ~ broker.last_error if broker.last_error else '')) }}">
-    <span class="status-dot"></span>{{ broker.host }}:{{ broker.port }}{% if broker.default %} <span class="muted">(default)</span>{% endif %}
-    {% if not broker.connected %}<span class="muted">— not connected</span>{% endif %}
+  <span class="chip {{ 'up' if broker.connected else 'down' }}"
+        title="{{ 'Connected' if broker.connected else ('Not connected' ~ (': ' ~ broker.last_error if broker.last_error else '')) }}">
+    <span class="dot"></span>
+    <span class="mono">{{ broker.host }}:{{ broker.port }}</span>
+    {% if broker.default %}<span class="muted">default</span>{% endif %}
+    {% if not broker.connected %}<span>offline</span>{% endif %}
   </span>
   {% else %}
-  <span class="muted">no broker in use</span>
+  <span class="chip"><span class="dot"></span>No MQTT broker in use</span>
   {% endfor %}
 </div>
 
-{% if message %}
-<div class="toast">{{ message }}</div>
-{% endif %}
-<div class="error" id="reorder-error" hidden></div>
+<div class="alert alert-error" id="reorder-error" hidden></div>
 
 {% if not groups %}
-<div class="empty">No routes configured yet.</div>
-{% else %}
-<p class="hint">Drag <span class="drag-handle-sample"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span> to change the order of groups and of routes within a group. The order is saved immediately and used for the menu on the watch.</p>
+<div class="card empty">
+  <div class="empty-icon"><svg class="icon"><use href="#i-list"></use></svg></div>
+  <h2>No routes yet</h2>
+  <p>A route is one entry in the watch menu: it either publishes a payload to an MQTT topic or shows the latest value of one.</p>
+  <a class="btn btn-primary" href="/admin/routes/new"><svg class="icon"><use href="#i-plus"></use></svg>Add your first route</a>
+</div>
 {% endif %}
 
-<svg width="0" height="0" style="position: absolute" aria-hidden="true">
-  <symbol id="grip-icon" viewBox="0 0 10 16">
-    <circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/>
-    <circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/>
-    <circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/>
-  </symbol>
-</svg>
 <div id="groups">
 {% for group_name, group_routes in groups.items() %}
 {% set group_loop = loop %}
 <section class="group" data-group="{{ group_name }}">
-  <div class="group-heading">
-    <span class="drag-handle group-handle" title="Drag to move group"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span>
-    <h3>{{ group_name }}</h3>
+  <div class="group-head">
+    <span class="drag-handle group-handle" title="Drag to move group"><svg class="grip"><use href="#grip-icon"></use></svg></span>
+    <h2>{{ group_name }}</h2>
+    <span class="group-count">{{ group_routes | length }}</span>
   </div>
-  <div class="table-scroll">
-    <table class="routes-table">
-      <thead>
-        <tr>
-          <th class="col-order"></th>
-          <th>Label</th>
-          <th>Type</th>
-          <th>Path</th>
-          <th>Topic</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody class="route-list">
-        {% for route in group_routes %}
-        <tr data-path="{{ route.path }}">
-          <td class="col-order"><span class="drag-handle route-handle" title="Drag to move route"><svg class="grip" aria-hidden="true"><use href="#grip-icon"></use></svg></span></td>
-          <td class="col-label">
-            {{ route.label }}
-            <div class="test-result" id="test-result-{{ group_loop.index }}-{{ loop.index }}"></div>
-          </td>
-          <td class="col-type"><span class="badge badge-{{ route.type }}">{{ route.type }}</span></td>
-          <td class="col-path"><code>{{ route.path }}</code></td>
-          <td class="col-topic"><code>{{ route.topic }}</code></td>
-          <td class="col-actions">
-            <form class="inline" hx-post="/admin/routes/test"
-                  hx-target="#test-result-{{ group_loop.index }}-{{ loop.index }}"
-                  {% if route.type == "publish" %}hx-confirm="Publish to {{ route.topic }} now? This triggers the real action."{% endif %}>
+  <ul class="route-list card">
+    {% for route in group_routes %}
+    <li class="route" data-path="{{ route.path }}">
+      <span class="drag-handle route-handle" title="Drag to move route"><svg class="grip"><use href="#grip-icon"></use></svg></span>
+
+      <div class="route-main">
+        <div class="route-title">
+          <strong>{{ route.label }}</strong>
+          <span class="badge badge-{{ route.type }}">{{ route.type }}</span>
+        </div>
+        <div class="route-meta">
+          <span title="MQTT topic"><svg class="icon"><use href="#i-{{ 'send' if route.type == 'publish' else 'eye' }}"></use></svg><code>{{ route.topic }}</code></span>
+          <span title="Path called by the watch"><code>{{ route.path }}</code></span>
+        </div>
+        <div class="test-result" id="test-result-{{ group_loop.index }}-{{ loop.index }}"></div>
+      </div>
+
+      <div class="route-actions">
+        <form class="inline" hx-post="/admin/routes/test"
+              hx-target="#test-result-{{ group_loop.index }}-{{ loop.index }}"
+              {% if route.type == "publish" %}hx-confirm="Publish to {{ route.topic }} now? This triggers the real action."{% endif %}>
+          <input type="hidden" name="path" value="{{ route.path }}">
+          <button class="btn btn-sm" type="submit" title="{{ 'Publish the payload now' if route.type == 'publish' else 'Show the current value' }}">
+            <svg class="icon"><use href="#i-play"></use></svg>Test
+          </button>
+        </form>
+        <a class="icon-btn" href="/admin/routes/edit?path={{ route.path | urlencode }}" title="Edit" aria-label="Edit {{ route.label }}">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </a>
+        <details class="menu">
+          <summary class="icon-btn" title="More" aria-label="More actions for {{ route.label }}"><svg class="icon"><use href="#i-more"></use></svg></summary>
+          <div class="menu-panel">
+            <a class="menu-item" href="/admin/routes/duplicate?path={{ route.path | urlencode }}">
+              <svg class="icon"><use href="#i-copy"></use></svg>Duplicate
+            </a>
+            <div class="menu-sep"></div>
+            <form method="post" action="/admin/routes/delete" data-confirm="Delete route {{ route.label }}?" onsubmit="return confirm(this.dataset.confirm);">
               <input type="hidden" name="path" value="{{ route.path }}">
-              <button class="btn btn-small" type="submit" title="{{ 'Publish the payload now' if route.type == 'publish' else 'Show the current value' }}">Test</button>
+              <button class="menu-item danger" type="submit"><svg class="icon"><use href="#i-trash"></use></svg>Delete</button>
             </form>
-            <a class="btn btn-small" href="/admin/routes/edit?path={{ route.path | urlencode }}">Edit</a>
-            <a class="btn btn-small" href="/admin/routes/duplicate?path={{ route.path | urlencode }}">Duplicate</a>
-            <form class="inline" method="post" action="/admin/routes/delete" data-confirm="Delete route {{ route.label }}?" onsubmit="return confirm(this.dataset.confirm);">
-              <input type="hidden" name="path" value="{{ route.path }}">
-              <button class="btn btn-small btn-danger" type="submit">Delete</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+          </div>
+        </details>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
 {% endfor %}
 </div>
 
+{% if groups %}
+<p class="hint"><svg class="grip"><use href="#grip-icon"></use></svg>Drag to reorder groups and routes. The watch shows the new order after its next reload.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
 <script src="/admin/static/sortable.min.js"></script>
 <script>
   (function () {
+    const groupsEl = document.getElementById("groups");
+    if (!groupsEl) return;
     const errorBox = document.getElementById("reorder-error");
 
     // Send the complete order (all paths, top to bottom) to the server.
@@ -106,7 +210,7 @@
     // and orders groups by their first route.
     async function saveOrder() {
       const body = new URLSearchParams();
-      document.querySelectorAll("#groups tr[data-path]").forEach((row) => {
+      groupsEl.querySelectorAll("[data-path]").forEach((row) => {
         body.append("path", row.dataset.path);
       });
       try {
@@ -130,12 +234,13 @@
     const options = {
       animation: 150,
       ghostClass: "drag-ghost",
+      chosenClass: "drag-chosen",
       onEnd: (evt) => {
         if (evt.oldIndex !== evt.newIndex) saveOrder();
       },
     };
 
-    Sortable.create(document.getElementById("groups"), {
+    Sortable.create(groupsEl, {
       ...options,
       handle: ".group-handle",
       draggable: ".group",
@@ -144,7 +249,7 @@
     // One list per group without a shared "group" option, so routes can
     // only be reordered within their own group (moving a route to another
     // group would change its path; that stays in the edit form).
-    document.querySelectorAll(".route-list").forEach((list) => {
+    groupsEl.querySelectorAll(".route-list").forEach((list) => {
       Sortable.create(list, { ...options, handle: ".route-handle" });
     });
   })();

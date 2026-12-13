@@ -1,18 +1,26 @@
 {% if selected_type == "subscribe" %}
-<div class="field">
-  <label for="json_path">JSON path (optional)</label>
-  <input type="text" id="json_path" name="json_path" value="{{ route.json_path if route else '' }}" placeholder="data.temperature">
-</div>
-<div class="field">
-  <label for="unit">Unit (optional)</label>
-  <input type="text" id="unit" name="unit" value="{{ route.unit if route else '' }}" placeholder="°C">
+<div class="grid-2 even">
+  <div class="field">
+    <label for="json_path">JSON path <span class="muted">(optional)</span></label>
+    <input type="text" class="mono" id="json_path" name="json_path" value="{{ route.json_path if route and route.json_path else '' }}" placeholder="data.temperature" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <p class="field-help">Dot-separated field to pick from a JSON payload.</p>
+  </div>
+  <div class="field">
+    <label for="unit">Unit <span class="muted">(optional)</span></label>
+    <input type="text" id="unit" name="unit" value="{{ route.unit if route and route.unit else '' }}" placeholder="°C">
+    <p class="field-help">Appended to the value on the watch.</p>
+  </div>
 </div>
 {% else %}
 <div class="field">
   <label for="payload">Payload</label>
-  <input type="text" id="payload" name="payload" value="{{ route.payload if route else '' }}" required>
+  <input type="text" class="mono" id="payload" name="payload" value="{{ route.payload if route and route.payload is not none else '' }}" placeholder='ON or {"state": "ON"}' required autocapitalize="off" autocorrect="off" spellcheck="false">
 </div>
 <div class="field">
-  <label><input type="checkbox" name="retain" value="true" {{ "checked" if route and route.retain else "" }} style="width: auto; margin-right: 0.4rem;">Retain</label>
+  <label class="switch">
+    <span class="switch-text"><strong>Retain</strong><small>The broker keeps the last message for new subscribers</small></span>
+    <input type="checkbox" name="retain" value="true" {{ "checked" if route and route.retain else "" }}>
+    <span class="switch-track"></span>
+  </label>
 </div>
 {% endif %}
